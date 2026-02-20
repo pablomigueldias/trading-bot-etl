@@ -14,7 +14,8 @@ dependencies = [
     "alpaca-py (>=0.43.2,<0.44.0)",
     "pytz (>=2025.2,<2026.0)",
     "pandas (<3.0.0)",
-    "pandas-ta (>=0.4.71b0,<0.5.0)"
+    "pandas-ta (>=0.4.71b0,<0.5.0)",
+    "requests (>=2.32.5,<3.0.0)"
 ]
 
 [tool.poetry]

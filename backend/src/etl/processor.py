@@ -1,5 +1,6 @@
 from src.etl.alpaca_client import AlpacaClient
 from src.strategy.indicators import TradingStrategy
+from src.strategy.sentiment import LlamaSentimentAnalyzer
 from src.db.models import Candle
 from sqlalchemy.orm import Session
 from sqlalchemy.dialects.postgresql import insert
@@ -8,6 +9,7 @@ class DataProcessor:
     def __init__(self, db: Session):
         self.client = AlpacaClient()
         self.db = db
+        self.llama = LlamaSentimentAnalyzer()
 
     def run_cycle(self, symbol: str = "BTC/USD"):
         print(f"[*] Extraindo dados de {symbol} da Alpaca...")
@@ -22,6 +24,20 @@ class DataProcessor:
         print(f"[!] Sinal da Estratégia: {signal}")
 
         last_candle = df.iloc[-1]
+        
+        print("[*] Consultando o oráculo (Llama LLM)...")
+        sentiment = self.llama.analyze_market_context(last_candle)
+        print(f"[!] Sentimento da IA: {sentiment}")
+
+        math_signal = TradingStrategy.check_signal(df)
+        
+        final_signal = "HOLD"
+        if math_signal == "BUY" and sentiment == "BULLISH":
+            final_signal = "BUY"
+        elif math_signal == "SELL" and sentiment == "BEARISH":
+            final_signal = "SELL"
+            
+        print(f"[!] Sinal Final de Execução (Math + LLM): {final_signal}")
         
         stmt = insert(Candle).values(
             timestamp=last_candle["timestamp"],
