@@ -1,4 +1,3 @@
-# src/etl/alpaca_client.py
 import os
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
@@ -14,13 +13,12 @@ class AlpacaClient:
         self.secret_key = os.getenv("ALPACA_SECRET_KEY")
         
         if not self.api_key or not self.secret_key:
-            raise ValueError("Credenciais da Alpaca não configuradas no .env!")
+            raise ValueError("Credenciais da Alpaca não configuradas!")
             
         self.client = CryptoHistoricalDataClient()
 
     def get_recent_candles(self, symbol: str, minutes_back: int = 150):
-
-        end_time = datetime.utcnow() #type: ignore
+        end_time = datetime.utcnow()
         start_time = end_time - timedelta(minutes=minutes_back)
 
         request_params = CryptoBarsRequest(
