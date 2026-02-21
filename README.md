@@ -1,4 +1,4 @@
-#  Synca Quant | Algorithmic Trading
+# Synca Quant | Algorithmic Trading
 
 ![Python](https://img.shields.io/badge/Python-3.12-blue?style=for-the-badge&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi)
@@ -7,17 +7,17 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Scikit-Learn](https://img.shields.io/badge/scikit--learn-%23F7931E.svg?style=for-the-badge&logo=scikit-learn&logoColor=white)
 
-O **Synca Quant** é um sistema de negociação quantitativa (Algorithmic Trading) 100% autônomo, projetado com uma arquitetura de microsserviços desacoplados. Ele utiliza um Super-Ensemble de Inteligência Artificial para operar simultaneamente o mercado de Criptomoedas (24/7) e de Ações.
+**Synca Quant** is a fully autonomous quantitative trading system (Algorithmic Trading), designed with a decoupled microservices architecture. It leverages an AI Super-Ensemble to operate simultaneously in both the Cryptocurrency (24/7) and Stock markets.
 
 ---
 
-## Arquitetura do Sistema (Data Flow)
+## System Architecture (Data Flow)
 
-O sistema foi desenhado visando alta disponibilidade (Fault-Tolerant) e separação de responsabilidades (SoC), dividindo o motor de execução do painel de observabilidade.
+The system was designed for high availability (Fault-Tolerant) and separation of concerns (SoC), strictly isolating the execution engine from the observability dashboard.
 
 ```mermaid
 graph TD
-    subgraph Data Layer [Fontes de Dados & ETL]
+    subgraph Data Layer [Data Sources & ETL]
         A[Alpaca API] -->|Market Data M15| B(ETL Processor / Worker)
     end
 
@@ -27,7 +27,7 @@ graph TD
         B --> E{Technical Math Indicators}
     end
 
-    subgraph Execution [Gestão de Risco & Execução]
+    subgraph Execution [Risk Management & Execution]
         C & D & E -->|Consensus: BUY/SELL| F(Risk Manager)
         F -->|Calculate ATR & Stops| G[Alpaca Execution Engine]
         G -->|Bracket Order| A
@@ -43,63 +43,62 @@ graph TD
 
 ---
 
-## Core Modules (Módulos do Sistema)
+## Core Modules
 
-### 1. Radar Multi-Mercado (ETL)
-Worker autônomo em Python rodando em loop temporal (Crontab embutido de 15 min). Extrai dados brutos da corretora Alpaca com roteamento inteligente: distingue o mercado de ações (SIP/IEX) das criptomoedas para evitar falhas durante o fechamento das bolsas.
+### 1. Multi-Market Radar (ETL)
+An autonomous Python worker running on a temporal loop (built-in 15-minute crontab). It extracts raw data from the Alpaca broker using intelligent routing: it distinguishes the stock market (SIP/IEX) from cryptocurrencies to prevent crashes during market closing hours.
 
-### 2. O Cérebro (Machine Learning Preditivo)
-Fábrica de modelos local que extrai os últimos 2 a 3 anos de um ativo, realiza Feature Engineering (RSI, MACD, Lags estocásticos) e treina Árvores de Decisão (`RandomForestClassifier`). O sistema carrega essas "memórias" (`.joblib`) em RAM para inferência de baixa latência.
+### 2. The Brain (Predictive Machine Learning)
+A local model factory that extracts the last 2 to 3 years of an asset's data, performs Feature Engineering (RSI, MACD, stochastic lags), and trains Decision Trees (`RandomForestClassifier`). The system loads these "memories" (`.joblib` files) directly into RAM for low-latency inference.
 
-### 3. A Blindagem (Dynamic Risk Management)
-Sistema Enterprise de proteção de capital. Em vez de Stop-Loss fixo, utiliza o **ATR (Average True Range)** para calcular a volatilidade exata do mercado em tempo real.
-- **Risco/Retorno:** Arrisca 1.5x o ATR (Stop-Loss) para buscar 3.0x de lucro (Take-Profit).
+### 3. The Shield (Dynamic Risk Management)
+An enterprise-grade capital protection system. Instead of a fixed Stop-Loss, it relies on the **ATR (Average True Range)** to calculate the exact market volatility in real-time.
+- **Risk/Reward Ratio:** It risks 1.5x the ATR (Stop-Loss) to target a 3.0x profit (Take-Profit).
 
-### 4. Execução Bracket (Order Routing)
-Envio de pacotes de ordens estruturadas (`Bracket Orders`) via SDK da Alpaca. Uma única chamada de API engatilha a entrada a mercado, o limite de ganho e a trava de segurança diretamente no servidor da corretora.
+### 4. Bracket Execution (Order Routing)
+Sends structured order packets (`Bracket Orders`) via the Alpaca SDK. A single API call triggers the market entry, the take-profit limit, and the safety stop-loss directly on the broker's server.
 
-### 5. Synca Analytics (Frontend React)
-Painel institucional desenhado com React, Vite e Tailwind CSS. Consome o Backend-for-Frontend (BFF) em FastAPI para apresentar o capital em tempo real, P&L aberto, status das IAs vigiando o mercado e grid de radares de alta frequência.
+### 5. Synca Analytics (React Frontend)
+An institutional dashboard designed with React, Vite, and Tailwind CSS. It consumes the FastAPI Backend-for-Frontend (BFF) to display real-time equity, open P&L, the status of the AIs monitoring the market, and a grid of high-frequency radars.
 
 ---
 
-## Como Executar Localmente
+## How to Run Locally
 
-### Pré-requisitos
-- Python 3.12+ (Gerenciado via `poetry`)
+### Prerequisites
+- Python 3.12+ (Managed via `poetry`)
 - Node.js 18+
-- Banco de Dados PostgreSQL rodando na porta local.
-- Conta de simulação (Paper Trading) na [Alpaca Markets](https://alpaca.markets/).
+- PostgreSQL database running on a local port.
+- Paper Trading account on [Alpaca Markets](https://alpaca.markets/).
 
-### 1. Backend (O Motor Quantitativo)
-Abra um terminal na pasta `backend`:
+### 1. Backend (The Quantitative Engine)
+Open a terminal in the `backend` folder:
 
 ```bash
-# Instale as dependências
+# Install dependencies
 poetry install
 
-# Configure as variáveis de ambiente (Chaves da Alpaca e DB)
+# Configure environment variables (Alpaca API keys and DB URI)
 cp .env.example .env
 
-# Passo A: Treine os Modelos de IA
+# Step A: Train the AI Models
 poetry run python -m src.ml.trainer
 
-# Passo B: Inicie o Worker Autônomo (O Robô)
+# Step B: Start the Autonomous Worker (The Bot)
 poetry run python -m src.main
 
-# Passo C: Inicie a API Analítica (Em um terminal separado)
+# Step C: Start the Analytics API (In a separate terminal)
 poetry run uvicorn src.api.server:app --reload --port 8002
 ```
 
-### 2. Frontend (O Painel de Controle)
-Abra um terminal na pasta `frontend`:
+### 2. Frontend (The Control Panel)
+Open a terminal in the `frontend` folder:
 
 ```bash
-# Instale as dependências do React
+# Install React dependencies
 npm install
 
-# Inicie o servidor de desenvolvimento
+# Start the development server
 npm run dev
 ```
-O painel estará disponível em `http://localhost:5173`.
-
+The dashboard will be available at `http://localhost:5173`.
