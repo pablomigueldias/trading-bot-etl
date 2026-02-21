@@ -1,52 +1,75 @@
+from sqlalchemy.orm import Session
+from sqlalchemy.dialects.postgresql import insert
 from src.etl.alpaca_client import AlpacaClient
 from src.strategy.indicators import TradingStrategy
 from src.strategy.sentiment import LlamaSentimentAnalyzer
-from src.ml.predictor import MLPredictor
 from src.db.models import Candle
-from sqlalchemy.orm import Session
-from sqlalchemy.dialects.postgresql import insert
+from src.ml.predictor import MLPredictor
+from src.execution.order_manager import OrderManager
 
 
 class DataProcessor:
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, symbols: list):
         self.client = AlpacaClient()
         self.db = db
         self.llama = LlamaSentimentAnalyzer()
-        self.ml_model = MLPredictor()
+        self.ml_model = MLPredictor(symbols)
+        self.order_manager = OrderManager()
 
-    def run_cycle(self, symbol: str = "BTC/USD"):
-        print(f"[*] Extraindo dados de {symbol} da Alpaca...")
+    def run_cycle(self, symbol: str):
+        print(f"\n[{symbol}] Extraindo e processando dados...")
         raw_df = self.client.get_recent_candles(symbol)
 
-        df = raw_df.reset_index()
+        # BLINDAGEM DE FIM DE SEMANA / MERCADO FECHADO
+        if raw_df is None or raw_df.empty:
+            print(f"[{symbol}] Sem dados recentes. Pulando ativo (Mercado Fechado).")
+            return
 
+        df = raw_df.reset_index()
         df = TradingStrategy.add_technical_indicators(df)
         df = TradingStrategy.add_ml_features(df)
 
-        signal = TradingStrategy.check_signal(df)
-        print(f"[!] Sinal da Estratégia: {signal}")
-
         last_candle = df.iloc[-1]
 
-        print("[*] Consultando os oráculos...")
-
+        # Oráculos
         math_signal = TradingStrategy.check_signal(df)
-
         sentiment_llm = self.llama.analyze_market_context(last_candle)
-        print(f"[!] Sentimento LLM (Synca): {sentiment_llm}")
+        sentiment_ml = self.ml_model.predict_next_movement(symbol, last_candle)
 
-        sentiment_ml = self.ml_model.predict_next_movement(last_candle)
-        print(f"[!] Previsão Machine Learning: {sentiment_ml}")
-
+        # Ensemble
         final_signal = "HOLD"
-
         if math_signal == "BUY" and sentiment_llm == "BULLISH" and sentiment_ml == "BULLISH":
             final_signal = "BUY"
-            
         elif math_signal == "SELL" and (sentiment_llm == "BEARISH" or sentiment_ml == "BEARISH"):
             final_signal = "SELL"
 
-        print(f"[!] Sinal Final de Execução (Math + LLM + ML): {final_signal}")
+
+        print(f"[{symbol}] Consenso (Math:{math_signal} | Synca:{sentiment_llm} | ML:{sentiment_ml}) -> {final_signal}")
+
+        if final_signal in ["BUY", "SELL"]:
+            close_price = last_candle["close"]
+
+            atr = last_candle.get("ATRr_14", 0)
+
+            if final_signal == "BUY":
+                stop_loss = close_price - (1.5 * atr)
+                take_profit = close_price + (3.0 * atr)
+            else:  # SELL
+                stop_loss = close_price + (1.5 * atr)
+                take_profit = close_price - (3.0 * atr)
+
+            print(f"[{symbol}]  GESTÃO DE RISCO CALCULADA:")
+            print(f"    -> Entrada: ${close_price:.2f}")
+            print(f"    -> Stop-Loss: ${stop_loss:.2f} (Limita perda)")
+            print(f"    -> Take-Profit: ${take_profit:.2f} (Alvo de lucro)")
+
+            self.order_manager.execute_trade(
+                symbol=symbol,
+                signal=final_signal,
+                current_price=close_price,
+                stop_loss=stop_loss,
+                take_profit=take_profit
+            )
 
         stmt = insert(Candle).values(
             timestamp=last_candle["timestamp"],
@@ -57,12 +80,6 @@ class DataProcessor:
             close=float(last_candle["close"]),
             volume=float(last_candle["volume"])
         )
-
-        on_conflict_stmt = stmt.on_conflict_do_nothing(
-            index_elements=['timestamp'])
-
-        self.db.execute(on_conflict_stmt)
+        self.db.execute(stmt.on_conflict_do_nothing(
+            index_elements=['timestamp']))
         self.db.commit()
-        print("[+] Dados persistidos no banco com sucesso.")
-
-        return signal
