@@ -1,76 +1,48 @@
-### --- Python (Poetry & FastAPI) ---
+# ==========================================
+#  SYNCA QUANT - GLOBAL GITIGNORE
+# ==========================================
+
+# --- Environment Variables (CRÍTICO) ---
+.env
+.env.*
+!.env.example
+*.bak
+
+# --- Python (Backend / FastAPI / Poetry) ---
 __pycache__/
 *.py[cod]
 *$py.class
-*.so
-.Python
+.venv/
+venv/
 env/
 build/
-develop-eggs/
 dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-.venv
-venv/
-ENV/
-env.bak/
-venv.bak/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 
-### --- Node.js (React / Tailwind) ---
+# --- 🤖 Machine Learning (Modelos Locais) ---
+**/models/
+**/models/*.joblib
+**/models/*.pkl
+backend/models/
+
+# --- Node.js (Frontend / React / Vite) ---
 node_modules/
+dist/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-.pnpm-debug.log*
-.cache/
-dist/
-build/
-.next/
-out/
-.vercel
 
-### --- Environment Variables (CRÍTICO para segurança) ---
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-*.env.bak
-
-### --- IDEs & Editores ---
+# --- IDEs & Sistema Operacional ---
 .vscode/
 !.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
 !.vscode/extensions.json
 .idea/
-*.swp
-*.swo
-
-### --- Sistema Operacional (Linux/MacOS) ---
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
 Thumbs.db
-*~
+*.swp
 
-### --- Ferramentas de Estudo (Obsidian / Notas) ---
+# --- Ferramentas Pessoais ---
 .obsidian/
